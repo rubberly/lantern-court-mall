@@ -17,7 +17,9 @@
   color-scheme:light;
 }
 [hidden]{display:none!important}
-html,body{height:100%;margin:0;overflow:hidden}
+html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
+body{-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;-webkit-text-size-adjust:100%}
+button,a{touch-action:manipulation}
 body{background:var(--ground);color:var(--ink);font-family:var(--body);font-size:14px;-webkit-user-select:none;user-select:none}
 #c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none}
 button{font:inherit;color:inherit;cursor:pointer}
@@ -117,8 +119,11 @@ body.coaching #sbar{z-index:12}
 #giveUp{flex:none;border:0;border-radius:12px;background:rgb(255 255 255 / .14);color:#fff;font-weight:700;padding:9px 12px}
 #gameOver{position:fixed;inset:0;z-index:13;background:rgb(20 21 26 / .5)}
 #gameOver .bubble{top:50%;transform:translate(-50%,-50%)}
-@media (max-width:1000px){ #chaseHud{top:calc(env(safe-area-inset-top,0px) + 120px)} }
-@media (max-width:620px){ #gameDot{bottom:calc(env(safe-area-inset-bottom,0px) + 70px)} }
+@media (max-width:1000px){ #chaseHud{top:calc(env(safe-area-inset-top,0px) + 228px)} #hudMain{font-size:16px} }
+@media (max-width:620px){ #gameDot{bottom:calc(env(safe-area-inset-bottom,0px) + 70px)} #hudMain,#hudSub{white-space:normal} #chaseHud{gap:10px;padding:10px 8px 10px 14px;left:12px;right:12px;transform:none;justify-content:space-between} }
+/* touch controls hints */
+#stickHint{position:fixed;z-index:3;left:max(26px,env(safe-area-inset-left,0px));bottom:calc(env(safe-area-inset-bottom,0px) + 120px);width:104px;height:104px;border-radius:50%;border:2px dashed rgb(255 255 255 / .9);background:rgb(28 29 34 / .14);display:grid;place-items:center;pointer-events:none;color:#fff;font:700 11px var(--body);text-align:center;text-shadow:0 1px 3px rgb(0 0 0 / .5)}
+#lookHint{position:fixed;z-index:3;right:max(26px,env(safe-area-inset-right,0px));bottom:calc(env(safe-area-inset-bottom,0px) + 150px);pointer-events:none;color:#fff;font:700 11px var(--body);text-shadow:0 1px 3px rgb(0 0 0 / .5);background:rgb(28 29 34 / .14);border-radius:999px;padding:7px 11px}
 #loading{position:fixed;inset:0;display:grid;place-items:center;font-family:var(--display);font-size:20px;color:var(--ink);z-index:30;background:var(--ground)}
 #stick{position:fixed;z-index:4;width:110px;height:110px;margin:-55px 0 0 -55px;border-radius:50%;background:rgb(255 255 255 / .35);border:2px solid rgb(255 255 255 / .85);pointer-events:none}
 #knob{position:absolute;left:50%;top:50%;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;background:#fff;box-shadow:0 3px 10px rgb(0 0 0 / .2)}
@@ -136,6 +141,30 @@ body.coaching #sbar{z-index:12}
   #help{white-space:normal;text-align:center;width:calc(100% - 32px);box-sizing:border-box}
   #actions{bottom:calc(env(safe-area-inset-bottom,0px) + 84px)}
   .brand{display:none}
+  #toast{top:calc(env(safe-area-inset-top,0px) + 290px);white-space:normal;text-align:center;max-width:calc(100% - 40px)}
+  #walking{bottom:calc(env(safe-area-inset-bottom,0px) + 84px)}
+  .bubble{padding:20px 18px}
+  .bubble h1{font-size:26px}
+}
+/* short screens (phones held sideways) */
+@media (max-height:520px){
+  .arrows{top:calc(env(safe-area-inset-top,0px) + 66px)}
+  .arrows svg{width:32px;height:40px}
+  .arrows svg:nth-child(2){width:38px;height:48px}
+  .bubble{top:calc(env(safe-area-inset-top,0px) + 112px);max-height:calc(100% - 124px);overflow:auto;padding:16px 18px}
+  .bubble h1{font-size:22px;margin:2px 0}
+  .bubble p{margin:0 0 10px;font-size:13px}
+  .big{padding:10px}
+  #gameOver .bubble{top:50%}
+  #map{height:110px;width:72px}
+  #help{display:none}
+  #stickHint{bottom:calc(env(safe-area-inset-bottom,0px) + 24px)}
+  #lookHint{bottom:calc(env(safe-area-inset-bottom,0px) + 40px)}
+  #chaseHud{top:calc(env(safe-area-inset-top,0px) + 124px);left:auto;right:96px;transform:none}
+  #toast{top:calc(env(safe-area-inset-top,0px) + 124px)}
+  #card{bottom:calc(env(safe-area-inset-bottom,0px) + 8px);padding:12px 14px;gap:3px}
+  #card h2{font-size:18px}
+  #card p{display:none}
 }
 </style>
 </head>
@@ -169,6 +198,8 @@ body.coaching #sbar{z-index:12}
 <div class="chip" id="help">Drag to look · WASD or arrows to walk · Shift to hurry · Click a product · / to search</div>
 <div id="tip" hidden></div>
 <div id="stick" hidden><div id="knob"></div></div>
+<div id="stickHint" hidden>Drag here<br>to walk</div>
+<div id="lookHint" hidden>Drag here to look</div>
 
 <div id="card" hidden role="dialog" aria-labelledby="cardName">
   <button id="close" aria-label="Close product">×</button>
@@ -328,9 +359,11 @@ const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const coarse = matchMedia('(pointer: coarse)').matches;
 const canvas = document.getElementById('c');
 let renderer;
-try { renderer = new THREE.WebGLRenderer({canvas, antialias:true}); }
+try { renderer = new THREE.WebGLRenderer({canvas, antialias:!coarse, powerPreference:'high-performance'}); }
 catch(e){ mallFail('Your browser could not start 3D graphics (WebGL).<br><br>In Chrome or Edge: open Settings → System, turn on <b>Use graphics acceleration when available</b>, then restart the browser.'); return; }
-renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
+renderer.setPixelRatio(Math.min(devicePixelRatio, coarse ? 1.75 : 1.5));
+// phones can drop the 3D context to save memory; offer a reload instead of a frozen screen
+canvas.addEventListener('webglcontextlost', e=>{ e.preventDefault(); mallFail('Your device paused the 3D view to save memory.<br><br><button onclick="location.reload()" style="border:0;border-radius:12px;background:#e4572e;color:#fff;font:700 16px Inter,system-ui,sans-serif;padding:12px 20px">Reload the mall</button>'); });
 renderer.outputEncoding = THREE.sRGBEncoding;
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0xeef1f4);
@@ -957,7 +990,7 @@ const stickEl = document.getElementById('stick'), knob = document.getElementById
 canvas.addEventListener('pointerdown', e=>{
   canvas.focus({preventScroll:true}); showDrop(false); searchInput.blur(); if(auto) stopAuto();
   const touchMove = e.pointerType==='touch' && e.clientX < innerWidth/2 && e.clientY > innerHeight*.35;
-  pointers.set(e.pointerId, {sx:e.clientX, sy:e.clientY, lx:e.clientX, ly:e.clientY, t:performance.now(), mode: touchMove?'stick':'look', moved:0});
+  pointers.set(e.pointerId, {sx:e.clientX, sy:e.clientY, lx:e.clientX, ly:e.clientY, t:e.timeStamp, mode: touchMove?'stick':'look', moved:0});
   if(touchMove){ stickEl.style.left=e.clientX+'px'; stickEl.style.top=e.clientY+'px'; stickEl.hidden=false; }
   try{ canvas.setPointerCapture(e.pointerId); }catch(_){}
 });
@@ -969,7 +1002,7 @@ canvas.addEventListener('pointermove', e=>{
   if(p.mode==='look'){
     const k = e.pointerType==='touch' ? .006 : .0045;
     player.yaw -= dx*k; player.pitch = Math.max(-1.2, Math.min(1.2, player.pitch - dy*k));
-    hideTip();
+    hideTip(); if(e.pointerType==='touch' && p.moved>30) lookHint.hidden=true;
   } else {
     let vx=e.clientX-p.sx, vy=e.clientY-p.sy; const Ln=Math.hypot(vx,vy), m=45;
     if(Ln>m){ vx*=m/Ln; vy*=m/Ln; }
@@ -981,7 +1014,7 @@ function endPointer(e){
   const p = pointers.get(e.pointerId); if(!p) return;
   pointers.delete(e.pointerId);
   if(p.mode==='stick'){ stickVec={x:0,y:0}; knob.style.transform=''; stickEl.hidden=true; }
-  if(e.type==='pointerup' && p.moved<8 && performance.now()-p.t<500){
+  if(e.type==='pointerup' && p.moved<(e.pointerType==='touch'?12:8) && e.timeStamp-p.t<600){
     const o = pick(e.clientX,e.clientY);
     if(o) openCard(o.userData.item, o.userData.store);
     else { const bb = pickAd(e.clientX,e.clientY); if(bb) adClick(bb); else closeCard(); }
@@ -1464,7 +1497,7 @@ function chaseStep(dt){
   const dx=player.x-chase.x, dz=player.z-chase.z, dist=Math.hypot(dx,dz), dy=Math.abs(player.y-chase.y);
   if(chase.phase==='head'){
     chase.left-=dt; guard.rotation.y=Math.atan2(dx,dz);
-    hudMain.textContent='Run! He starts chasing in '+Math.max(1,Math.ceil(chase.left));
+    hudMain.textContent='Run! He chases you in '+Math.max(1,Math.ceil(chase.left));
     hudSub.textContent=coarse?'Push the stick all the way to sprint':'Hold Shift to sprint';
     if(chase.left<=0){ chase.phase='run'; chase.flash=1.6; }
     return;
@@ -1517,7 +1550,14 @@ function stepAuto(dt){
   const wantPitch = type==='f' ? -.02 : (Math.abs(B.z)>Math.abs(A.z) ? .12 : -.2);
   player.pitch += (wantPitch-player.pitch)*Math.min(1,dt*4);
 }
-if(coarse) document.getElementById('help').textContent = 'Left thumb to walk · drag right side to look · tap a product';
+const stickHint=document.getElementById('stickHint'), lookHint=document.getElementById('lookHint');
+const fullHint = searchInput.placeholder;
+function fitPlaceholder(){ searchInput.placeholder = innerWidth<620 ? 'Search shops, gifts or food' : fullHint; }
+fitPlaceholder(); addEventListener('resize', fitPlaceholder);
+if(coarse){
+  document.getElementById('help').textContent = 'Left thumb walks (push far to run) · right thumb looks · tap things';
+  stickHint.hidden=false; lookHint.hidden=false;
+}
 
 // ================= Loop =================
 function resize(){ const w=innerWidth, h=innerHeight; renderer.setSize(w,h,false); camera.aspect=w/h; camera.updateProjectionMatrix(); }
@@ -1573,7 +1613,7 @@ function frame(now){
 }
 if(reduceMotion) updatePeople(0,0);
 // test hook: lets an automated check drive the player and render a frame
-window.__mall = {player, ELEV, keys, sendElev, step, doSearch, goTo, STORES, closeCoach, travelToItem, travelToShop, getAuto:()=>auto, chase, startChase, endChase, guard, chasePath,
+window.__mall = {player, ELEV, keys, sendElev, step, doSearch, goTo, STORES, closeCoach, travelToItem, travelToShop, getAuto:()=>auto, chase, startChase, endChase, guard, chasePath, camera, coarse,
   wouldBlock:(x,z,y)=>{ const oy=player.y; player.y=y; const b=blocked(x,z); player.y=oy; return b; },
   search:q=>runSearch(q).res.map(r=>r.it.n+' $'+r.it.p+' ('+r.st.name+', '+r.sc+')'),
   render:()=>{ updateSearchFx(t); renderer.render(scene,camera); drawMap(); updateWhere(); updateAction(); }};
